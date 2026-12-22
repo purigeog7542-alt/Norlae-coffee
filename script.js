@@ -4,11 +4,11 @@ const SUPABASE_ANON_KEY = 'sb_publishable_M7Szt8SPQ9ga5IliJp39Xw_QHaWAr4-';
 
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-let PRODUCTS = []; 
+let PRODUCTS = [];
 let customerType = 'soldier'; // 'soldier' or 'tourist'
 let currentCategory = 'all';
 let cart = [];
-let activeBills = []; 
+let activeBills = [];
 let checkingBillIndex = null;
 let selectedPayMethod = 'เงินสด';
 
@@ -37,7 +37,7 @@ async function loadProductsFromSupabase() {
     try {
         const { data, error } = await supabaseClient.from('coffee_products').select('*').order('id', { ascending: true });
         if (error) throw error;
-        
+
         if (data && data.length > 0) {
             PRODUCTS = data.map(p => ({
                 id: p.id,
@@ -109,8 +109,8 @@ function renderProducts() {
     container.innerHTML = items.map(p => {
         const price = customerType === 'soldier' ? p.priceSoldier : p.priceTourist;
         const profit = price - p.cogs;
-        const imageContent = p.imageUrl 
-            ? `<img src="${p.imageUrl}" class="w-full h-full object-cover rounded-lg">` 
+        const imageContent = p.imageUrl
+            ? `<img src="${p.imageUrl}" class="w-full h-full object-cover rounded-lg">`
             : `<span class="text-3xl">${p.icon}</span>`;
 
         return `
@@ -134,7 +134,7 @@ function renderProducts() {
 function addToCart(productId) {
     const product = PRODUCTS.find(p => p.id === productId);
     if (!product) return;
-    
+
     const price = customerType === 'soldier' ? product.priceSoldier : product.priceTourist;
     const typeLabel = customerType === 'soldier' ? 'กำลังพล' : 'ราคาปกติ';
 
@@ -353,7 +353,6 @@ async function confirmPayment() {
         if (document.getElementById('cost-bean-medium')) await calculateCosts();
 
         closeCheckoutModal();
-        alert('บันทึกการขายสำเร็จ!');
         window.location.href = 'dashboard.html';
     } catch (err) {
         console.error(err);
@@ -481,15 +480,19 @@ async function deleteProduct(id) {
 // --- DASHBOARD & COST FUNCTIONS ---
 async function loadSalesHistory() {
     const tbody = document.getElementById('sales-history-body');
+    const statusEl = document.getElementById('stats-sync-status');
     const filterDate = document.getElementById('filter-date')?.value || '';
     if (!tbody) return;
 
     tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-zinc-500 font-medium">กำลังโหลด...</td></tr>`;
+    if (statusEl) statusEl.innerText = 'กำลังโหลด...';
+
     try {
         const { data, error } = await supabaseClient
             .from('coffee_sales')
             .select('*')
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false });
         if (error) throw error;
 
         const rows = data || [];
@@ -502,7 +505,7 @@ async function loadSalesHistory() {
             })
             : rows;
 
-        let totalRev = 0, soldierCups = 0, touristCups = 0;
+        let totalRev = 0, soldierCups = 0, touristCups = 0, settledAmt = 0, debtAmt = 0;
 
         if (filteredData.length === 0) {
             tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-zinc-500 font-medium">ยังไม่มีประวัติการขาย</td></tr>`;
@@ -510,7 +513,10 @@ async function loadSalesHistory() {
             tbody.innerHTML = filteredData.map(row => {
                 const qty = Number(row.quantity) || 0;
                 const price = Number(row.total_price) || 0;
+                const isDebt = row.payment_method === 'debt' || row.transfer_settled === false;
+
                 totalRev += price;
+                if (isDebt) debtAmt += price; else settledAmt += price;
                 if (row.customer_type === 'กำลังพล') soldierCups += qty;
                 else touristCups += qty;
 
@@ -519,12 +525,16 @@ async function loadSalesHistory() {
                     timeStyle: 'short',
                     timeZone: 'Asia/Bangkok'
                 });
+                const pmBadge = row.payment_method === 'transfer'
+                    ? (row.transfer_settled ? 'โอนแล้ว' : 'โอนรอตรวจ')
+                    : (row.payment_method === 'debt' ? 'ค้างจ่าย' : 'เงินสด');
+
                 return `
                     <tr class="hover:bg-zinc-800/50 transition border-b border-bordercol">
                         <td class="px-3 py-2.5 font-medium text-zinc-400 whitespace-nowrap">${formattedDate}</td>
                         <td class="px-3 py-2.5"><span class="px-2 py-0.5 bg-zinc-800 text-zinc-200 font-bold rounded text-[10px] border border-bordercol">${row.customer_type}</span></td>
                         <td class="px-3 py-2.5 font-bold text-zinc-100">${row.product_name}</td>
-                        <td class="px-3 py-2.5 text-zinc-400">${row.note || '-'}</td>
+                        <td class="px-3 py-2.5 text-zinc-400"><span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 border border-bordercol mr-1">${pmBadge}</span>${row.note || '-'}</td>
                         <td class="px-3 py-2.5 text-right font-mono font-bold text-zinc-200">${qty}</td>
                         <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-400">฿${price.toLocaleString()}</td>
                     </tr>
@@ -536,13 +546,20 @@ async function loadSalesHistory() {
         const elSoldier = document.getElementById('stats-soldier-cups');
         const elTourist = document.getElementById('stats-tourist-cups');
         const elOrders = document.getElementById('stats-total-orders');
+        const elSettled = document.getElementById('stats-settled-amount');
+        const elDebt = document.getElementById('stats-debt-amount');
+
         if (elRev) elRev.innerText = `฿${totalRev.toLocaleString()}`;
         if (elSoldier) elSoldier.innerText = `${soldierCups.toLocaleString()} แก้ว`;
         if (elTourist) elTourist.innerText = `${touristCups.toLocaleString()} แก้ว`;
         if (elOrders) elOrders.innerText = `${filteredData.length} รายการ`;
+        if (elSettled) elSettled.innerText = `฿${settledAmt.toLocaleString()}`;
+        if (elDebt) elDebt.innerText = `฿${debtAmt.toLocaleString()}`;
+        if (statusEl) statusEl.innerText = `อัปเดตแล้ว (${filteredData.length} แถว)`;
     } catch (err) {
         console.error(err);
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-red-400 font-bold">โหลดข้อมูลไม่สำเร็จ</td></tr>`;
+        if (statusEl) statusEl.innerText = 'โหลดไม่สำเร็จ';
     }
 }
 
