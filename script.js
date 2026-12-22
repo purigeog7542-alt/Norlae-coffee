@@ -28,8 +28,8 @@ const DEFAULT_PRODUCTS = [
 window.onload = async function() {
     await loadProductsFromSupabase();
     if (document.getElementById('pos-products-grid')) renderProducts();
-    if (document.getElementById('sales-history-body')) loadSalesHistory();
-    if (document.getElementById('cost-bean-medium')) calculateCosts();
+    if (document.getElementById('sales-history-body')) await loadSalesHistory();
+    if (document.getElementById('cost-bean-medium')) await calculateCosts();
 };
 
 // --- LOAD PRODUCTS FROM coffee_products TABLE ---
@@ -342,6 +342,9 @@ async function confirmPayment() {
             updateCartUI();
         }
 
+        if (document.getElementById('sales-history-body')) await loadSalesHistory();
+        if (document.getElementById('cost-bean-medium')) await calculateCosts();
+
         alert('บันทึกการขายสำเร็จ!');
         closeCheckoutModal();
     } catch (err) {
@@ -475,46 +478,67 @@ async function loadSalesHistory() {
 
     tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-zinc-500 font-medium">กำลังโหลด...</td></tr>`;
     try {
-        const { data, error } = await supabaseClient.from('coffee_sales').select('*').order('created_at', { ascending: false });
+        const { data, error } = await supabaseClient
+            .from('coffee_sales')
+            .select('*')
+            .order('created_at', { ascending: false });
         if (error) throw error;
 
-        if (!data || data.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-zinc-500 font-medium">ยังไม่มีประวัติการขาย</td></tr>`;
-            return;
-        }
+        const rows = data || [];
+        const filteredData = filterDate
+            ? rows.filter(row => {
+                const d = new Date(row.created_at);
+                if (Number.isNaN(d.getTime())) return String(row.created_at).startsWith(filterDate);
+                const localDate = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+                return localDate === filterDate;
+            })
+            : rows;
 
-        const filteredData = filterDate ? data.filter(row => row.created_at.startsWith(filterDate)) : data;
         let totalRev = 0, soldierCups = 0, touristCups = 0;
 
-        tbody.innerHTML = filteredData.map(row => {
-            totalRev += Number(row.total_price);
-            if (row.customer_type === 'กำลังพล') soldierCups += Number(row.quantity);
-            else touristCups += Number(row.quantity);
+        if (filteredData.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-zinc-500 font-medium">ยังไม่มีประวัติการขาย</td></tr>`;
+        } else {
+            tbody.innerHTML = filteredData.map(row => {
+                const qty = Number(row.quantity) || 0;
+                const price = Number(row.total_price) || 0;
+                totalRev += price;
+                if (row.customer_type === 'กำลังพล') soldierCups += qty;
+                else touristCups += qty;
 
-            const formattedDate = new Date(row.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
-            return `
-                <tr class="hover:bg-zinc-800/50 transition border-b border-bordercol">
-                    <td class="px-3 py-2.5 font-medium text-zinc-400 whitespace-nowrap">${formattedDate}</td>
-                    <td class="px-3 py-2.5"><span class="px-2 py-0.5 bg-zinc-800 text-zinc-200 font-bold rounded text-[10px] border border-bordercol">${row.customer_type}</span></td>
-                    <td class="px-3 py-2.5 font-bold text-zinc-100">${row.product_name}</td>
-                    <td class="px-3 py-2.5 text-zinc-400">${row.note || '-'}</td>
-                    <td class="px-3 py-2.5 text-right font-mono font-bold text-zinc-200">${row.quantity}</td>
-                    <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-400">฿${row.total_price}</td>
-                </tr>
-            `;
-        }).join('');
+                const formattedDate = new Date(row.created_at).toLocaleString('th-TH', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                    timeZone: 'Asia/Bangkok'
+                });
+                return `
+                    <tr class="hover:bg-zinc-800/50 transition border-b border-bordercol">
+                        <td class="px-3 py-2.5 font-medium text-zinc-400 whitespace-nowrap">${formattedDate}</td>
+                        <td class="px-3 py-2.5"><span class="px-2 py-0.5 bg-zinc-800 text-zinc-200 font-bold rounded text-[10px] border border-bordercol">${row.customer_type}</span></td>
+                        <td class="px-3 py-2.5 font-bold text-zinc-100">${row.product_name}</td>
+                        <td class="px-3 py-2.5 text-zinc-400">${row.note || '-'}</td>
+                        <td class="px-3 py-2.5 text-right font-mono font-bold text-zinc-200">${qty}</td>
+                        <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-400">฿${price.toLocaleString()}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
 
-        document.getElementById('stats-total-revenue').innerText = `฿${totalRev.toLocaleString()}`;
-        document.getElementById('stats-soldier-cups').innerText = `${soldierCups.toLocaleString()} แก้ว`;
-        document.getElementById('stats-tourist-cups').innerText = `${touristCups.toLocaleString()} แก้ว`;
-        document.getElementById('stats-total-orders').innerText = `${filteredData.length} รายการ`;
+        const elRev = document.getElementById('stats-total-revenue');
+        const elSoldier = document.getElementById('stats-soldier-cups');
+        const elTourist = document.getElementById('stats-tourist-cups');
+        const elOrders = document.getElementById('stats-total-orders');
+        if (elRev) elRev.innerText = `฿${totalRev.toLocaleString()}`;
+        if (elSoldier) elSoldier.innerText = `${soldierCups.toLocaleString()} แก้ว`;
+        if (elTourist) elTourist.innerText = `${touristCups.toLocaleString()} แก้ว`;
+        if (elOrders) elOrders.innerText = `${filteredData.length} รายการ`;
     } catch (err) {
         console.error(err);
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-red-400 font-bold">โหลดข้อมูลไม่สำเร็จ</td></tr>`;
     }
 }
 
-function calculateCosts() {
+async function calculateCosts() {
     const beanMedPerGram = (parseFloat(document.getElementById('cost-bean-medium')?.value) || 750) / 1000;
     const hotCup = parseFloat(document.getElementById('cost-hot-cup')?.value) || 1.5;
     const hotLid = parseFloat(document.getElementById('cost-hot-lid')?.value) || 0.8;
@@ -527,11 +551,33 @@ function calculateCosts() {
     const hotCogs = (beanMedPerGram * 18) + hotCup + hotLid;
     const icedCogs = (beanMedPerGram * 20) + icedCup + icedLid + straw + (iceBag / 35);
 
-    document.getElementById('result-hot-cogs').innerText = `฿${hotCogs.toFixed(2)}`;
-    document.getElementById('result-iced-cogs').innerText = `฿${icedCogs.toFixed(2)}`;
+    const elHot = document.getElementById('result-hot-cogs');
+    const elIced = document.getElementById('result-iced-cogs');
+    const elAvgProfit = document.getElementById('result-avg-profit');
+    const elBreakEven = document.getElementById('result-break-even-cups');
+    if (elHot) elHot.innerText = `฿${hotCogs.toFixed(2)}`;
+    if (elIced) elIced.innerText = `฿${icedCogs.toFixed(2)}`;
 
     const avgProfit = 22.83;
-    document.getElementById('result-avg-profit').innerText = `฿${avgProfit.toFixed(2)}`;
-    const breakEvenCups = avgProfit > 0 ? Math.ceil(totalCapex / avgProfit) : 0;
-    document.getElementById('result-break-even-cups').innerText = `${breakEvenCups.toLocaleString()} แก้ว`;
+    if (elAvgProfit) elAvgProfit.innerText = `฿${avgProfit.toFixed(2)}`;
+
+    const breakEvenTotal = avgProfit > 0 ? Math.ceil(totalCapex / avgProfit) : 0;
+
+    let soldCups = 0;
+    let soldRevenue = 0;
+    try {
+        const { data, error } = await supabaseClient.from('coffee_sales').select('quantity, total_price');
+        if (!error && Array.isArray(data)) {
+            soldCups = data.reduce((sum, r) => sum + (Number(r.quantity) || 0), 0);
+            soldRevenue = data.reduce((sum, r) => sum + (Number(r.total_price) || 0), 0);
+        }
+    } catch (err) {
+        console.warn('Could not load coffee_sales for break-even calculation:', err);
+    }
+
+    const remainingCups = Math.max(0, breakEvenTotal - soldCups);
+    if (elBreakEven) {
+        elBreakEven.innerText = `${remainingCups.toLocaleString()} แก้ว`;
+        elBreakEven.title = `เป้าหมายรวม ${breakEvenTotal.toLocaleString()} แก้ว • ขายแล้ว ${soldCups.toLocaleString()} แก้ว (฿${soldRevenue.toLocaleString()})`;
+    }
 }
