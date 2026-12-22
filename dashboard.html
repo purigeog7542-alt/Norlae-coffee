@@ -57,6 +57,7 @@
             <h2 class="text-sm sm:text-base font-bold text-zinc-100">สรุปภาพรวมยอดขาย</h2>
             <div class="flex items-center gap-2 w-full sm:w-auto">
                 <input type="date" id="filter-date" onchange="loadSalesHistory()" class="p-2 bg-darkbg border border-bordercol rounded-xl text-xs font-bold text-zinc-100 flex-1">
+                <button onclick="clearDateFilter()" class="px-3 py-2 bg-zinc-800 text-zinc-200 border border-bordercol rounded-xl text-xs font-bold hover:bg-zinc-700 transition">ทั้งหมด</button>
                 <button onclick="loadSalesHistory()" class="px-3 py-2 bg-zinc-100 text-darkbg rounded-xl text-xs font-bold hover:bg-white transition">รีเฟรช</button>
             </div>
         </div>
@@ -81,6 +82,22 @@
             </div>
         </div>
 
+        <!-- Payment Breakdown Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="bg-cardbg border border-bordercol rounded-2xl p-3 shadow flex items-center justify-between">
+                <span class="text-xs text-zinc-400 font-bold">รับเงินแล้ว (สด+โอน)</span>
+                <span id="stats-settled-amount" class="text-sm font-black text-emerald-400 font-mono">฿0</span>
+            </div>
+            <div class="bg-cardbg border border-bordercol rounded-2xl p-3 shadow flex items-center justify-between">
+                <span class="text-xs text-zinc-400 font-bold">ค้างจ่าย (กำลังพล)</span>
+                <span id="stats-debt-amount" class="text-sm font-black text-amber-400 font-mono">฿0</span>
+            </div>
+            <div class="bg-cardbg border border-bordercol rounded-2xl p-3 shadow flex items-center justify-between">
+                <span class="text-xs text-zinc-400 font-bold">สถานะล่าสุด</span>
+                <span id="stats-sync-status" class="text-[11px] font-bold text-zinc-300">พร้อมใช้งาน</span>
+            </div>
+        </div>
+
         <!-- Sales History Table -->
         <div class="bg-cardbg border border-bordercol rounded-2xl p-3 sm:p-4 shadow-lg space-y-3">
             <h3 class="font-bold text-xs sm:text-sm text-zinc-100">ประวัติการขายล่าสุด</h3>
@@ -91,7 +108,7 @@
                             <th class="px-3 py-2.5">เวลา</th>
                             <th class="px-3 py-2.5">ประเภท</th>
                             <th class="px-3 py-2.5">รายการ</th>
-                            <th class="px-3 py-2.5">หมายเหตุ</th>
+                            <th class="px-3 py-2.5">ช่องทาง / หมายเหตุ</th>
                             <th class="px-3 py-2.5 text-right">จำนวน</th>
                             <th class="px-3 py-2.5 text-right">ยอดรวม</th>
                         </tr>
@@ -102,6 +119,99 @@
         </div>
     </main>
 
-    <script src="script.js?v=10"></script>
+    <script src="script.js?v=13"></script>
+    <script>
+        function clearDateFilter() {
+            const el = document.getElementById('filter-date');
+            if (el) el.value = '';
+            if (typeof loadSalesHistory === 'function') loadSalesHistory();
+        }
+
+        // Fallback dashboard loader in case cached script.js is older
+        window.addEventListener('DOMContentLoaded', async () => {
+            if (typeof supabase === 'undefined') return;
+            const client = (typeof supabaseClient !== 'undefined')
+                ? supabaseClient
+                : supabase.createClient(
+                    'https://zivpmqhqumaowgiumlza.supabase.co',
+                    'sb_publishable_M7Szt8SPQ9ga5IliJp39Xw_QHaWAr4-'
+                );
+
+            async function renderDashboardFallback() {
+                const tbody = document.getElementById('sales-history-body');
+                const statusEl = document.getElementById('stats-sync-status');
+                const filterDate = document.getElementById('filter-date')?.value || '';
+                if (!tbody) return;
+
+                try {
+                    const { data, error } = await client
+                        .from('coffee_sales')
+                        .select('*')
+                        .order('created_at', { ascending: false })
+                        .order('id', { ascending: false });
+                    if (error) throw error;
+
+                    const rows = (data || []).filter(row => {
+                        if (!filterDate) return true;
+                        const d = new Date(row.created_at);
+                        if (Number.isNaN(d.getTime())) return String(row.created_at).startsWith(filterDate);
+                        return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }) === filterDate;
+                    });
+
+                    let totalRev = 0, soldierCups = 0, touristCups = 0, settledAmt = 0, debtAmt = 0;
+
+                    tbody.innerHTML = rows.length === 0
+                        ? `<tr><td colspan="6" class="text-center py-6 text-zinc-500 font-medium">ยังไม่มีประวัติการขาย</td></tr>`
+                        : rows.map(row => {
+                            const qty = Number(row.quantity) || 0;
+                            const price = Number(row.total_price) || 0;
+                            const isDebt = row.payment_method === 'debt' || row.transfer_settled === false;
+                            totalRev += price;
+                            if (isDebt) debtAmt += price; else settledAmt += price;
+                            if (row.customer_type === 'กำลังพล') soldierCups += qty;
+                            else touristCups += qty;
+
+                            const dt = new Date(row.created_at).toLocaleString('th-TH-u-ca-gregory', {
+                                dateStyle: 'short',
+                                timeStyle: 'short',
+                                timeZone: 'Asia/Bangkok'
+                            });
+                            const pmBadge = row.payment_method === 'transfer'
+                                ? (row.transfer_settled ? 'โอนแล้ว' : 'โอนรอตรวจ')
+                                : (row.payment_method === 'debt' ? 'ค้างจ่าย' : 'เงินสด');
+
+                            return `
+                                <tr class="hover:bg-zinc-800/50 transition border-b border-bordercol">
+                                    <td class="px-3 py-2.5 font-medium text-zinc-400 whitespace-nowrap">${dt}</td>
+                                    <td class="px-3 py-2.5"><span class="px-2 py-0.5 bg-zinc-800 text-zinc-200 font-bold rounded text-[10px] border border-bordercol">${row.customer_type}</span></td>
+                                    <td class="px-3 py-2.5 font-bold text-zinc-100">${row.product_name}</td>
+                                    <td class="px-3 py-2.5 text-zinc-400"><span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 border border-bordercol mr-1">${pmBadge}</span>${row.note || '-'}</td>
+                                    <td class="px-3 py-2.5 text-right font-mono font-bold text-zinc-200">${qty}</td>
+                                    <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-400">฿${price.toLocaleString()}</td>
+                                </tr>
+                            `;
+                        }).join('');
+
+                    document.getElementById('stats-total-revenue').innerText = `฿${totalRev.toLocaleString()}`;
+                    document.getElementById('stats-soldier-cups').innerText = `${soldierCups.toLocaleString()} แก้ว`;
+                    document.getElementById('stats-tourist-cups').innerText = `${touristCups.toLocaleString()} แก้ว`;
+                    document.getElementById('stats-total-orders').innerText = `${rows.length} รายการ`;
+                    document.getElementById('stats-settled-amount').innerText = `฿${settledAmt.toLocaleString()}`;
+                    document.getElementById('stats-debt-amount').innerText = `฿${debtAmt.toLocaleString()}`;
+                    if (statusEl) statusEl.innerText = `อัปเดตแล้ว (${rows.length} แถว)`;
+                } catch (err) {
+                    console.error(err);
+                    if (statusEl) statusEl.innerText = 'โหลดไม่สำเร็จ';
+                }
+            }
+
+            setTimeout(() => {
+                const tbody = document.getElementById('sales-history-body');
+                if (tbody && (!tbody.innerHTML.trim() || tbody.innerHTML.includes('กำลังโหลด'))) {
+                    renderDashboardFallback();
+                }
+            }, 900);
+        });
+    </script>
 </body>
 </html>
