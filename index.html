@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nor Lae Bunker Coffee — POS</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #0b0c0e;
@@ -265,7 +266,6 @@
     .queue-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
     .queue-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -367,141 +367,61 @@
     </div>
 
     <div id="posView" style="display:flex; flex-direction:column; gap:14px;">
-    <!-- Segment & Filters -->
-    <div class="card">
-      <div class="segment">
-        <button id="segStaff" class="seg-btn active" onclick="setCustomerType('staff')">
-          กำลังพล (สวัสดิการ)
-        </button>
-        <button id="segTourist" class="seg-btn" onclick="setCustomerType('tourist')">
-          นักท่องเที่ยว (ปกติ)
-        </button>
-      </div>
-      <div class="filter-row">
-        <input id="searchInput" class="input search-input" placeholder="ค้นหาเมนู..." oninput="renderMenu()" />
-        <button class="btn active" data-temp="all" onclick="setTempFilter('all', this)">ทั้งหมด</button>
-        <button class="btn" data-temp="hot" onclick="setTempFilter('hot', this)">ร้อน</button>
-        <button class="btn" data-temp="cold" onclick="setTempFilter('cold', this)">เย็น</button>
-      </div>
-    </div>
-
-    <!-- Main Layout -->
-    <div class="main-grid">
+      <!-- Segment & Filters -->
       <div class="card">
-        <div class="section-head">
-          <div class="section-title">รายการเครื่องดื่ม</div>
-          <div class="muted">มาตรฐานสกัดกาแฟ 40 ml</div>
+        <div class="segment">
+          <button id="segStaff" class="seg-btn active" onclick="setCustomerType('staff')">
+            กำลังพล (สวัสดิการ)
+          </button>
+          <button id="segTourist" class="seg-btn" onclick="setCustomerType('tourist')">
+            นักท่องเที่ยว (ปกติ)
+          </button>
         </div>
-        <div id="menuGrid" class="menu-grid"></div>
+        <div class="filter-row">
+          <input id="searchInput" class="input search-input" placeholder="ค้นหาเมนู..." oninput="renderMenu()" />
+          <button class="btn active" data-temp="all" onclick="setTempFilter('all', this)">ทั้งหมด</button>
+          <button class="btn" data-temp="hot" onclick="setTempFilter('hot', this)">ร้อน</button>
+          <button class="btn" data-temp="cold" onclick="setTempFilter('cold', this)">เย็น</button>
+        </div>
       </div>
 
-      <div class="right-col">
-        <!-- Cart -->
+      <!-- Main Layout -->
+      <div class="main-grid">
         <div class="card">
           <div class="section-head">
-            <div class="section-title">ตะกร้าปัจจุบัน</div>
-            <span id="cartCountBadge" class="badge">0 ชิ้น</span>
+            <div class="section-title">รายการเครื่องดื่ม</div>
+            <div class="muted">มาตรฐานสกัดกาแฟ 40 ml</div>
           </div>
-          <div id="cartList" class="cart-list"></div>
-          <div class="cart-total">
-            <span>รวมราคา</span>
-            <span id="cartTotal">฿0.00</span>
-          </div>
-          <div class="cart-actions">
-            <button id="holdBtn" class="btn" onclick="holdBill()" disabled>เปิดบิลค้างไว้</button>
-            <button id="payBtn" class="btn primary" onclick="openCheckoutModal()" disabled>ชำระเงิน</button>
-          </div>
+          <div id="menuGrid" class="menu-grid"></div>
         </div>
 
-        <!-- Queue -->
-        <div class="card">
-          <div class="section-head">
-            <div class="section-title">คิวบิลรอชำระ / กำลังทำ</div>
-            <span id="queueCountBadge" class="badge">0 บิล</span>
+        <div class="right-col">
+          <!-- Cart -->
+          <div class="card">
+            <div class="section-head">
+              <div class="section-title">ตะกร้าปัจจุบัน</div>
+              <span id="cartCountBadge" class="badge">0 ชิ้น</span>
+            </div>
+            <div id="cartList" class="cart-list"></div>
+            <div class="cart-total">
+              <span>รวมราคา</span>
+              <span id="cartTotal">฿0.00</span>
+            </div>
+            <div class="cart-actions">
+              <button id="holdBtn" class="btn" onclick="holdBill()" disabled>เปิดบิลค้างไว้</button>
+              <button id="payBtn" class="btn primary" onclick="openCheckoutModal()" disabled>ชำระเงิน</button>
+            </div>
           </div>
-          <div id="queueList" class="queue-list"></div>
-        </div>
-    </div>
-    <!-- Dashboard & Cost View -->
-    <div id="dashboardView" style="display:none; flex-direction:column; gap:14px;">
-      <div class="card">
-        <div class="section-head">
-          <div>
-            <div class="section-title">Dashboard ต้นทุน (Cost) & กำไร</div>
-            <div class="muted">เชื่อมข้อมูลจากเมนูปัจจุบัน (localStorage) + ยอดขายที่บันทึกไว้ + สูตรต้นทุน/กำไร</div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a href="./cost.html" class="btn" style="text-decoration:none;">เปิดหน้า Cost</a>
-            <button class="btn" onclick="exportDashboardCsv()">Export CSV</button>
-          </div>
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
-          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;">
-            <div class="muted">ต้นทุนเฉลี่ย / แก้ว</div>
-            <div id="dashAvgCost" style="font-size:18px; font-weight:700; margin-top:4px;">฿0.00</div>
-          </div>
-          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;">
-            <div class="muted">กำไรเฉลี่ย (กำลังพล)</div>
-            <div id="dashStaffMargin" style="font-size:18px; font-weight:700; color:#34d399; margin-top:4px;">฿0.00</div>
-          </div>
-          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;">
-            <div class="muted">กำไรเฉลี่ย (นักท่องเที่ยว)</div>
-            <div id="dashTouristMargin" style="font-size:18px; font-weight:700; color:#34d399; margin-top:4px;">฿0.00</div>
-          </div>
-          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;">
-            <div class="muted">ยอดขายรวมวันนี้ (ทุกกลุ่ม)</div>
-            <div id="dashSalesTotal" style="font-size:18px; font-weight:700; margin-top:4px;">฿0.00</div>
-          </div>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="section-head">
-          <div class="section-title">ตารางวิเคราะห์ต้นทุน (Cost) และกำไรต่อแก้ว</div>
-          <div class="muted">แก้ไขต้นทุนได้ทันทีในหน้าต่างจัดการเมนู</div>
+          <!-- Queue -->
+          <div class="card">
+            <div class="section-head">
+              <div class="section-title">คิวบิลรอชำระ / กำลังทำ</div>
+              <span id="queueCountBadge" class="badge">0 บิล</span>
+            </div>
+            <div id="queueList" class="queue-list"></div>
+          </div>
         </div>
-        <div style="overflow:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>เมนู</th>
-                <th>ประเภท</th>
-                <th>ต้นทุน (Cost)</th>
-                <th>ราคากำลังพล</th>
-                <th>กำไรกำลังพล</th>
-                <th>ราคานักท่องเที่ยว</th>
-                <th>กำไรนักท่องเที่ยว</th>
-                <th>% กำไร (กำลังพล)</th>
-              </tr>
-            </thead>
-            <tbody id="dashCostTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <div class="section-title">ประวัติบิลที่ชำระเงินแล้ววันนี้</div>
-          <span id="dashSalesCount" class="badge">0 รายการ</span>
-        </div>
-        <div style="overflow:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>เวลา</th>
-                <th>เลขบิล</th>
-                <th>กลุ่ม</th>
-                <th>จำนวนแก้ว</th>
-                <th>ยอดเงิน</th>
-                <th>ช่องทาง</th>
-                <th>หมายเหตุ</th>
-              </tr>
-            </thead>
-            <tbody id="dashSalesTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
       </div>
     </div>
   </div>
@@ -602,7 +522,7 @@
         <label>หมายเหตุ / ชื่อกำลังพล (ถ้าหักสิ้นเดือน)</label>
         <input id="payNote" class="input" placeholder="เช่น จ.ส.อ. สมชาย" />
       </div>
-      <button class="btn primary" onclick="confirmCheckout()">ยืนยันการชำระเงิน</button>
+      <button id="confirmCheckoutBtn" class="btn primary" onclick="confirmCheckout()">ยืนยันการชำระเงิน</button>
     </div>
   </div>
 
@@ -630,8 +550,13 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    const SUPABASE_URL = "https://zivpmqhqumaowgiumlza.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_M7Szt8SPQ9ga5IliJp39Xw_QHaWAr4-";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
     const STORAGE_MENU = "nlbc_coffee_product_v3";
     const STORAGE_QUEUE = "nlbc_bill_queue_v3";
+    const STORAGE_SALES = "nlbc_sales_log_v3";
 
     const DEFAULT_MENU = [
       { id: "espresso-hot", name: "Espresso (เอสเพรสโซ่) ร้อน", temp: "hot", icon: "☕", cost: 15.00, priceStaff: 30, priceTourist: 35, isActive: true },
@@ -655,6 +580,15 @@
       activeQueueId: null
     };
 
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function loadMenu() {
       try {
         const raw = localStorage.getItem(STORAGE_MENU);
@@ -665,39 +599,28 @@
         return structuredClone(DEFAULT_MENU);
       }
     }
-    function saveMenu() {
-      localStorage.setItem(STORAGE_MENU, JSON.stringify(state.menu));
-    }
+    function saveMenu() { localStorage.setItem(STORAGE_MENU, JSON.stringify(state.menu)); }
     function loadQueue() {
       try {
         const raw = localStorage.getItem(STORAGE_QUEUE);
         return raw ? JSON.parse(raw) : [];
-      } catch {
-        return [];
-      }
+      } catch { return []; }
     }
-    function saveQueue() {
-      localStorage.setItem(STORAGE_QUEUE, JSON.stringify(state.queue));
-    }
-    const STORAGE_SALES = "nlbc_sales_log_v3";
+    function saveQueue() { localStorage.setItem(STORAGE_QUEUE, JSON.stringify(state.queue)); }
     function loadSales() {
       try {
         const raw = localStorage.getItem(STORAGE_SALES);
         return raw ? JSON.parse(raw) : [];
-      } catch {
-        return [];
-      }
+      } catch { return []; }
     }
-    function saveSales() {
-      localStorage.setItem(STORAGE_SALES, JSON.stringify(state.sales));
-    }
+    function saveSales() { localStorage.setItem(STORAGE_SALES, JSON.stringify(state.sales)); }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
     }
 
     function getUnitPrice(item) {
@@ -741,7 +664,7 @@
         return `
           <div class="menu-card" onclick="addToCart('${item.id}')">
             <div class="menu-thumb">
-              <span>${item.icon || "☕"}</span>
+              <span>${escapeHtml(item.icon || "☕")}</span>
               <span class="cost-pill">ทุน ฿${Number(item.cost || 0).toFixed(2)}</span>
             </div>
             <div class="menu-name">${escapeHtml(item.name)}</div>
@@ -832,7 +755,6 @@
       saveQueue();
       renderCart();
       renderQueue();
-    renderSalesSummary();
       showToast("เปิดบิลค้างไว้แล้ว");
     }
 
@@ -854,7 +776,6 @@
       if (state.activeQueueId === id) state.activeQueueId = null;
       saveQueue();
       renderQueue();
-    renderSalesSummary();
     }
 
     function renderQueue() {
@@ -867,10 +788,10 @@
       list.innerHTML = state.queue.map(q => `
         <div class="queue-item">
           <div class="queue-top">
-            <span>${q.id} (${q.customerType === "staff" ? "กำลังพล" : "นักท่องเที่ยว"})</span>
+            <span>${escapeHtml(q.id)} (${q.customerType === "staff" ? "กำลังพล" : "นักท่องเที่ยว"})</span>
             <span>฿${Number(q.total).toFixed(2)}</span>
           </div>
-          <div class="muted">${q.items.map(i => `${escapeHtml(i.name)} x${i.qty}`).join(", ")} • ${q.createdAt}</div>
+          <div class="muted">${q.items.map(i => `${escapeHtml(i.name)} x${i.qty}`).join(", ")} • ${escapeHtml(q.createdAt)}</div>
           <div class="queue-actions">
             <button class="btn" onclick="resumeBill('${q.id}')">เรียกบิล</button>
             <button class="btn danger" onclick="removeQueueBill('${q.id}')">ลบ</button>
@@ -879,81 +800,110 @@
       `).join("");
     }
 
+    function renderSalesSummary() {
+      let sQty = 0, sAmt = 0, tQty = 0, tAmt = 0;
+      for (const rec of state.sales) {
+        if (rec.customerType === "staff") {
+          sQty += Number(rec.qty || 0);
+          sAmt += Number(rec.total || 0);
+        } else {
+          tQty += Number(rec.qty || 0);
+          tAmt += Number(rec.total || 0);
+        }
+      }
+      document.getElementById("sumStaffText").textContent = `${sQty} แก้ว • ฿${sAmt.toFixed(2)}`;
+      document.getElementById("sumTouristText").textContent = `${tQty} แก้ว • ฿${tAmt.toFixed(2)}`;
+      document.getElementById("sumTotalText").textContent = `${sQty + tQty} แก้ว • ฿${(sAmt + tAmt).toFixed(2)}`;
+    }
+
+    function resetSalesLog() {
+      if (!confirm("ต้องการล้างยอดขายวันนี้ในเครื่องใช่หรือไม่?")) return;
+      state.sales = [];
+      saveSales();
+      renderSalesSummary();
+      showToast("ล้างยอดวันนี้แล้ว");
+    }
+
     function openCheckoutModal() {
       document.getElementById("checkoutTotal").textContent = `฿${calcCartTotal().toFixed(2)}`;
       document.getElementById("checkoutModal").classList.add("open");
     }
 
-    function confirmCheckout() {
+    async function confirmCheckout() {
+      if (!state.cart.length) return;
+      const btn = document.getElementById("confirmCheckoutBtn");
       const method = document.getElementById("payMethod").value;
-      const note = document.getElementById("payNote").value.trim();
-      const totalCups = state.cart.reduce((s, c) => s + c.qty, 0);
-      const totalAmount = calcCartTotal();
+      const noteRaw = document.getElementById("payNote").value.trim();
 
-      state.sales.unshift({
-        id: "SALE-" + Date.now().toString().slice(-6),
-        customerType: state.customerType,
-        cups: totalCups,
-        amount: totalAmount,
-        method,
-        note,
-        time: new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })
+      const customerLabel = state.customerType === "staff" ? "กำลังพล" : "ราคาปกติ";
+      const paymentDb = method === "deduct" ? "debt" : method;
+      const settledDb = paymentDb !== "debt";
+      const methodLabel = method === "cash" ? "เงินสด" : method === "transfer" ? "โอนเงิน" : "หักสิ้นเดือน";
+      const noteText = noteRaw ? `[${methodLabel}] ${noteRaw}` : `[${methodLabel}]`;
+
+      const rowsToInsert = state.cart.map(c => {
+        const m = state.menu.find(x => x.id === c.id);
+        const unit = m ? getUnitPrice(m) : 0;
+        return {
+          customer_type: customerLabel,
+          product_name: c.name,
+          quantity: c.qty,
+          total_price: unit * c.qty,
+          payment_method: paymentDb,
+          transfer_settled: settledDb,
+          note: noteText
+        };
       });
-      saveSales();
 
-      if (state.activeQueueId) {
-        state.queue = state.queue.filter(q => q.id !== state.activeQueueId);
-        state.activeQueueId = null;
-        saveQueue();
-        renderQueue();
-    renderSalesSummary();
+      if (btn) { btn.disabled = true; btn.textContent = "กำลังบันทึก..."; }
+      try {
+        const { error } = await sb.from("coffee_sales").insert(rowsToInsert);
+        if (error) throw error;
+
+        const total = calcCartTotal();
+        const qty = state.cart.reduce((s, c) => s + c.qty, 0);
+        state.sales.unshift({
+          id: state.activeQueueId || ("POS-" + Date.now().toString().slice(-5)),
+          customerType: state.customerType,
+          qty,
+          total,
+          method,
+          note: noteRaw,
+          time: new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })
+        });
+        saveSales();
+
+        if (state.activeQueueId) {
+          state.queue = state.queue.filter(q => q.id !== state.activeQueueId);
+          state.activeQueueId = null;
+          saveQueue();
+          renderQueue();
+        }
+
+        state.cart = [];
+        document.getElementById("payNote").value = "";
+        renderCart();
+        renderSalesSummary();
+        closeModal("checkoutModal");
+        showToast("บันทึกยอดขายลง Supabase แล้ว");
+        window.location.href = "./dashboard.html";
+      } catch (err) {
+        console.error(err);
+        showToast("บันทึกไม่สำเร็จ: " + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "ยืนยันการชำระเงิน"; }
       }
-      state.cart = [];
-      document.getElementById("payNote").value = "";
-      closeModal("checkoutModal");
-      renderCart();
-      renderSalesSummary();
-      if (document.getElementById("dashboardView").style.display !== "none") renderDashboard();
-      showToast(`ชำระเงินเรียบร้อย (${method}${note ? " - " + note : ""})`);
     }
 
-    function renderSalesSummary() {
-      const staff = state.sales.filter(s => s.customerType === "staff");
-      const tourist = state.sales.filter(s => s.customerType === "tourist");
-      const staffCups = staff.reduce((a, b) => a + Number(b.cups || 0), 0);
-      const staffAmt = staff.reduce((a, b) => a + Number(b.amount || 0), 0);
-      const touristCups = tourist.reduce((a, b) => a + Number(b.cups || 0), 0);
-      const touristAmt = tourist.reduce((a, b) => a + Number(b.amount || 0), 0);
-      const totalCups = staffCups + touristCups;
-      const totalAmt = staffAmt + touristAmt;
-
-      document.getElementById("sumStaffText").textContent = `${staffCups} แก้ว • ฿${staffAmt.toFixed(2)}`;
-      document.getElementById("sumTouristText").textContent = `${touristCups} แก้ว • ฿${touristAmt.toFixed(2)}`;
-      document.getElementById("sumTotalText").textContent = `${totalCups} แก้ว • ฿${totalAmt.toFixed(2)}`;
-    }
-
-    function resetSalesLog() {
-      state.sales = [];
-      saveSales();
-      renderSalesSummary();
-      showToast("ล้างยอดขายวันนี้แล้ว");
-    }
-
-    /* Menu Management Modal */
+    // Menu modal CRUD
     function openMenuModal() {
       resetMenuForm();
       renderMenuTable();
       document.getElementById("menuModal").classList.add("open");
     }
-    function openSchemaModal() {
-      document.getElementById("schemaModal").classList.add("open");
-    }
-    function closeModal(id) {
-      document.getElementById(id).classList.remove("open");
-    }
-    function backdropClose(e, id) {
-      if (e.target.id === id) closeModal(id);
-    }
+    function openSchemaModal() { document.getElementById("schemaModal").classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
 
     function resetMenuForm() {
       document.getElementById("editId").value = "";
@@ -979,17 +929,15 @@
         priceTourist: Number(document.getElementById("mPriceTourist").value || 0),
         isActive: true
       };
+      if (!item.name) return;
 
       if (editId) {
         const idx = state.menu.findIndex(m => m.id === editId);
-        if (idx >= 0) {
-          item.isActive = state.menu[idx].isActive;
-          state.menu[idx] = item;
-        }
-        showToast("แก้ไขเมนูเรียบร้อย");
+        if (idx >= 0) state.menu[idx] = { ...state.menu[idx], ...item };
+        showToast("แก้ไขเมนูแล้ว");
       } else {
-        state.menu.push(item);
-        showToast("เพิ่มเมนูใหม่เรียบร้อย");
+        state.menu.unshift(item);
+        showToast("เพิ่มเมนูแล้ว");
       }
       saveMenu();
       resetMenuForm();
@@ -1021,31 +969,28 @@
     }
 
     function deleteMenuItem(id) {
+      if (!confirm("ต้องการลบเมนูนี้ใช่หรือไม่?")) return;
       state.menu = state.menu.filter(x => x.id !== id);
       saveMenu();
       renderMenuTable();
       renderMenu();
       renderCart();
-      showToast("ลบเมนูแล้ว");
     }
 
     function renderMenuTable() {
       const tbody = document.getElementById("menuTableBody");
       tbody.innerHTML = state.menu.map(m => `
         <tr>
-          <td>${m.icon || "☕"} <strong>${escapeHtml(m.name)}</strong></td>
+          <td>${escapeHtml(m.icon || "☕")} ${escapeHtml(m.name)}</td>
           <td>${m.temp === "hot" ? "ร้อน" : "เย็น"}</td>
           <td>฿${Number(m.cost || 0).toFixed(2)}</td>
           <td>฿${Number(m.priceStaff || 0)}</td>
           <td>฿${Number(m.priceTourist || 0)}</td>
-          <td>
-            <button class="btn" onclick="toggleMenuActive('${m.id}')">
-              ${m.isActive === false ? "ปิดใช้งาน" : "เปิดใช้งาน"}
-            </button>
-          </td>
-          <td style="display:flex; gap:6px;">
-            <button class="btn" onclick="editMenuItem('${m.id}')">แก้ไข</button>
-            <button class="btn danger" onclick="deleteMenuItem('${m.id}')">ลบ</button>
+          <td>${m.isActive === false ? "ปิดใช้งาน" : "ใช้งาน"}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn" style="padding:4px 8px; font-size:12px;" onclick="editMenuItem('${m.id}')">แก้ไข</button>
+            <button class="btn" style="padding:4px 8px; font-size:12px;" onclick="toggleMenuActive('${m.id}')">${m.isActive === false ? "เปิด" : "ปิด"}</button>
+            <button class="btn danger" style="padding:4px 8px; font-size:12px;" onclick="deleteMenuItem('${m.id}')">ลบ</button>
           </td>
         </tr>
       `).join("");
@@ -1053,12 +998,10 @@
 
     function exportMenuJson() {
       const blob = new Blob([JSON.stringify(state.menu, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = "coffee_product.json";
+      a.href = URL.createObjectURL(blob);
+      a.download = "norlae-coffee-menu.json";
       a.click();
-      URL.revokeObjectURL(url);
     }
 
     function importMenuJson(e) {
@@ -1067,128 +1010,29 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(String(reader.result));
-          if (!Array.isArray(parsed)) throw new Error("Invalid format");
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed)) throw new Error("รูปแบบไม่ถูกต้อง");
           state.menu = parsed;
           saveMenu();
           renderMenuTable();
           renderMenu();
           renderCart();
-          showToast("นำเข้าเมนูเรียบร้อย");
-        } catch {
-          showToast("ไฟล์ JSON ไม่ถูกต้อง");
+          showToast("นำเข้าเมนูสำเร็จ");
+        } catch (err) {
+          showToast("นำเข้าไม่สำเร็จ: " + err.message);
         }
       };
       reader.readAsText(file);
     }
 
     function resetDefaultMenu() {
+      if (!confirm("รีเซ็ตเมนูกลับเป็นค่าเริ่มต้นใช่หรือไม่?")) return;
       state.menu = structuredClone(DEFAULT_MENU);
       saveMenu();
       renderMenuTable();
       renderMenu();
       renderCart();
-      showToast("รีเซ็ตเมนูเริ่มต้นแล้ว");
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function switchView(view) {
-      const isPos = view === "pos";
-      document.getElementById("posView").style.display = isPos ? "flex" : "none";
-      document.getElementById("dashboardView").style.display = isPos ? "none" : "flex";
-      document.getElementById("tabPosBtn").classList.toggle("active", isPos);
-      document.getElementById("tabDashBtn").classList.toggle("active", !isPos);
-      if (!isPos) renderDashboard();
-    }
-
-    function renderDashboard() {
-      const activeMenu = state.menu.filter(m => m.isActive !== false);
-      const avgCost = activeMenu.length
-        ? activeMenu.reduce((s, m) => s + Number(m.cost || 0), 0) / activeMenu.length
-        : 0;
-      const avgStaffMargin = activeMenu.length
-        ? activeMenu.reduce((s, m) => s + (Number(m.priceStaff || 0) - Number(m.cost || 0)), 0) / activeMenu.length
-        : 0;
-      const avgTouristMargin = activeMenu.length
-        ? activeMenu.reduce((s, m) => s + (Number(m.priceTourist || 0) - Number(m.cost || 0)), 0) / activeMenu.length
-        : 0;
-      const salesTotal = state.sales.reduce((s, x) => s + Number(x.amount || 0), 0);
-
-      document.getElementById("dashAvgCost").textContent = `฿${avgCost.toFixed(2)}`;
-      document.getElementById("dashStaffMargin").textContent = `฿${avgStaffMargin.toFixed(2)}`;
-      document.getElementById("dashTouristMargin").textContent = `฿${avgTouristMargin.toFixed(2)}`;
-      document.getElementById("dashSalesTotal").textContent = `฿${salesTotal.toFixed(2)}`;
-
-      const tbody = document.getElementById("dashCostTableBody");
-      tbody.innerHTML = state.menu.map(m => {
-        const cost = Number(m.cost || 0);
-        const pStaff = Number(m.priceStaff || 0);
-        const pTourist = Number(m.priceTourist || 0);
-        const mStaff = pStaff - cost;
-        const mTourist = pTourist - cost;
-        const pctStaff = pStaff > 0 ? (mStaff / pStaff) * 100 : 0;
-        return `
-          <tr>
-            <td>${m.icon || "☕"} <strong>${escapeHtml(m.name)}</strong></td>
-            <td>${m.temp === "hot" ? "ร้อน" : "เย็น"}</td>
-            <td>฿${cost.toFixed(2)}</td>
-            <td>฿${pStaff.toFixed(0)}</td>
-            <td style="color:${mStaff >= 0 ? "#34d399" : "#f87171"};">฿${mStaff.toFixed(2)}</td>
-            <td>฿${pTourist.toFixed(0)}</td>
-            <td style="color:${mTourist >= 0 ? "#34d399" : "#f87171"};">฿${mTourist.toFixed(2)}</td>
-            <td>${pctStaff.toFixed(1)}%</td>
-          </tr>
-        `;
-      }).join("");
-
-      const salesBody = document.getElementById("dashSalesTableBody");
-      document.getElementById("dashSalesCount").textContent = `${state.sales.length} รายการ`;
-      if (!state.sales.length) {
-        salesBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--muted);">ยังไม่มีบิลที่ชำระเงินวันนี้</td></tr>`;
-      } else {
-        salesBody.innerHTML = state.sales.map(s => `
-          <tr>
-            <td>${escapeHtml(s.time || "-")}</td>
-            <td>${escapeHtml(s.id)}</td>
-            <td>${s.customerType === "staff" ? "กำลังพล" : "นักท่องเที่ยว"}</td>
-            <td>${Number(s.cups || 0)}</td>
-            <td>฿${Number(s.amount || 0).toFixed(2)}</td>
-            <td>${escapeHtml(s.method || "-")}</td>
-            <td>${escapeHtml(s.note || "-")}</td>
-          </tr>
-        `).join("");
-      }
-    }
-
-    function exportDashboardCsv() {
-      const rows = [
-        ["id", "name", "temp", "cost_thb", "price_staff_thb", "margin_staff_thb", "price_tourist_thb", "margin_tourist_thb"],
-        ...state.menu.map(m => [
-          m.id,
-          `"${String(m.name).replace(/"/g, '""')}"`,
-          m.temp,
-          Number(m.cost || 0).toFixed(2),
-          Number(m.priceStaff || 0).toFixed(2),
-          (Number(m.priceStaff || 0) - Number(m.cost || 0)).toFixed(2),
-          Number(m.priceTourist || 0).toFixed(2),
-          (Number(m.priceTourist || 0) - Number(m.cost || 0)).toFixed(2),
-        ])
-      ];
-      const csv = rows.map(r => r.join(",")).join("\n");
-      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "nor_lae_coffee_cost_dashboard.csv";
-      a.click();
-      URL.revokeObjectURL(url);
+      showToast("รีเซ็ตเมนูแล้ว");
     }
 
     renderMenu();
