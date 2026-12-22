@@ -322,11 +322,18 @@ async function confirmPayment() {
     }
 
     try {
+        const paymentMethodDb =
+            selectedPayMethod === 'เงินสด' ? 'cash' :
+            selectedPayMethod === 'โอนเงิน' ? 'transfer' : 'debt';
+        const transferSettledDb = paymentMethodDb !== 'debt';
+
         const rowsToInsert = itemsToProcess.map(item => ({
             customer_type: item.typeLabel,
             product_name: item.rawName,
             quantity: item.qty,
             total_price: item.price * item.qty,
+            payment_method: paymentMethodDb,
+            transfer_settled: transferSettledDb,
             note: noteText
         }));
 
@@ -345,8 +352,9 @@ async function confirmPayment() {
         if (document.getElementById('sales-history-body')) await loadSalesHistory();
         if (document.getElementById('cost-bean-medium')) await calculateCosts();
 
-        alert('บันทึกการขายสำเร็จ!');
         closeCheckoutModal();
+        alert('บันทึกการขายสำเร็จ!');
+        window.location.href = 'dashboard.html';
     } catch (err) {
         console.error(err);
         alert('เกิดข้อผิดพลาด: ' + err.message);
@@ -506,7 +514,7 @@ async function loadSalesHistory() {
                 if (row.customer_type === 'กำลังพล') soldierCups += qty;
                 else touristCups += qty;
 
-                const formattedDate = new Date(row.created_at).toLocaleString('th-TH', {
+                const formattedDate = new Date(row.created_at).toLocaleString('th-TH-u-ca-gregory', {
                     dateStyle: 'short',
                     timeStyle: 'short',
                     timeZone: 'Asia/Bangkok'
